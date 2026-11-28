@@ -1,0 +1,8 @@
+{
+  "games": [
+    {"id": "wolverine", "name": "Marvel's Wolverine", "aliases": ["marvel's wolverine", "marvels wolverine", "wolverine ps5", "wolverine playstation", "jogo do wolverine", "wolverine insomniac"], "term": "wolverine", "context": ["jogo", "game", "ps5", "playstation", "insomniac"]},
+    {"id": "ghost-of-yotei", "name": "Ghost of Yōtei", "aliases": ["ghost of yotei", "ghost of yōtei", "ghost yotei", "ghost de yotei", "fantasma de yotei", "yotei ps5", "yotei playstation"], "term": "yotei", "context": ["jogo", "game", "ps5", "playstation"]}
+  ],
+  "alert_without_price": true,
+  "max_message_chars": 700
+}

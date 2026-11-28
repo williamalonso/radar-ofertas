@@ -1,67 +1,77 @@
-# Monitor de Ofertas PS5
+# Radar de Ofertas
 
-Monitor local de mensagens do Telegram que identifica possíveis ofertas de Marvel's Wolverine, Ghost of Yōtei e controles Sony DualSense para PS5 e envia alertas para Mensagens Salvas.
+Radar de Ofertas é um monitor local de anúncios no mercado brasileiro. Hoje, acompanha grupos e canais acessíveis pela conta do Telegram, identifica ofertas de um conjunto definido de produtos e envia alertas para Mensagens Salvas.
 
-Ao iniciar, recupera mensagens recentes dos grupos e canais acessíveis pela conta. Depois, continua acompanhando mensagens novas em tempo real. Não consulta lojas nem confirma disponibilidade de ofertas.
+O projeto identifica anúncios publicados nas conversas monitoradas. Não consulta lojas nem confirma disponibilidade, validade de cupons ou preços atuais.
 
-## Como funciona
+## Produtos monitorados atualmente
 
-- **Histórico e tempo real:** consulta mensagens dentro da janela configurada e mantém o listener ativo durante a recuperação. Mensagens recebidas nesse intervalo não geram alertas duplicados.
-- **Categorias:** mantém filtros existentes de Marvel's Wolverine e Ghost of Yōtei. Também reconhece controles DualSense padrão, cores e edições especiais, incluindo Wolverine.
-- **Preço do DualSense:** envia alerta somente com preço confiável inferior ao limite configurado. Exclui DualSense Edge, controles de terceiros, usados, recondicionados, defeituosos e acessórios avulsos.
-- **Alertas:** envia categoria, produto, preço mencionado, grupo, data e links para Mensagens Salvas. Cada alerta indica se veio do histórico ou do monitoramento em tempo real.
-- **Deduplicação:** usa o SQLite existente e a chave chat, mensagem e jogo. Dados anteriores são preservados.
-- **Limites e falhas:** consulta um grupo por vez, respeita `FloodWait` e registra falhas por grupo antes de continuar.
-- **Privacidade:** não consulta conversas privadas individuais nem Mensagens Salvas. Proteja `.env`, sessão do Telegram e `data/monitor.db`.
+- **Marvel's Wolverine** e **Ghost of Yōtei**, jogos para PlayStation 5 (PS5).
+- **Controles Sony DualSense para PS5**, incluindo cores e edições especiais.
 
-## Desenvolvimento
+Esses filtros são os produtos implementados hoje. O projeto não oferece cadastro genérico de qualquer produto: a configuração de jogos depende de regras comuns de correspondência e de filtros para distinguir jogos de acessórios. A identificação de DualSense usa lógica específica no código.
 
-Requer Python 3.11 ou superior.
+## Fonte e funcionamento
+
+A única fonte atualmente suportada é o Telegram. O monitor recupera mensagens do histórico dentro da janela configurada e acompanha novas mensagens em tempo real nos grupos e canais acessíveis pela conta. Conversas privadas individuais e Mensagens Salvas não são usadas como fontes.
+
+Filtros locais procuram os produtos monitorados. O programa extrai preços quando consegue interpretá-los com segurança, grava alertas e estado de envio em SQLite e envia os alertas para Mensagens Salvas. A deduplicação usa a chave **chat, mensagem e identificador do produto/jogo**; portanto, não é deduplicação global entre produtos ou categorias.
+
+Para jogos, anúncios sem preço também podem gerar alerta, conforme `alert_without_price`. Para DualSense, o monitor exige preço identificável sem ambiguidade e abaixo do limite configurado. Anúncios com vários preços ou valores associados a frete, cupom, desconto e parcelamento podem ser descartados quando não é possível atribuir um preço ao produto.
+
+## Limites da configuração
+
+`config.json` permite ajustar a lista de jogos e os termos usados pelos filtros. Cada item de `games` precisa ter `id`, `name` e `term` não vazios e únicos; `aliases` e `context` também precisam ser listas não vazias de textos. Um jogo corresponde quando encontra um alias ou quando encontra `term` junto com um termo de `context`. Regras compartilhadas ainda filtram anúncios que parecem vender acessórios em vez do jogo.
+
+As opções `alert_without_price` e `max_message_chars` são obrigatórias. A primeira deve ser booleana; a segunda aceita inteiro de `1` a `3000` caracteres. O exemplo usa `true` e `700`. `scan_history_on_start`, se presente, é validado como booleano, mas não altera o fluxo atual: o histórico é recuperado na inicialização.
+
+Os critérios de DualSense não são configuráveis por `config.json`: o código procura termos de controle/DualSense, exclui DualSense Edge, marcas de terceiros, produtos usados ou danificados e acessórios avulsos, e recusa preços ambíguos. O limite de preço vem de `DUALSENSE_MAX_PRICE`.
+
+## Instalação
+
+Requer Python 3.11 ou superior. No Linux, crie o ambiente virtual e instale dependências sem precisar ativá-lo:
 
 ```bash
 python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
+.venv/bin/python -m pip install -r requirements.txt
 cp .env.example .env
 cp config.example.json config.json
 ```
 
-Crie API ID e API hash em [my.telegram.org](https://my.telegram.org) e substitua os placeholders no `.env`. Nunca publique nem compartilhe `.env`, credenciais ou arquivos de sessão do Telegram: sessão autenticada permite acesso à conta. Inicie o monitor:
+Crie seu API ID e API hash em [my.telegram.org](https://my.telegram.org) e substitua os placeholders no `.env`. Na primeira execução, o Telethon solicitará telefone, código de acesso e, se necessário, senha de verificação em duas etapas no terminal.
 
 ```bash
 .venv/bin/python main.py
 ```
 
-Na primeira execução, informe telefone, código de acesso e, se solicitada, senha de verificação em duas etapas no terminal. A sessão fica em `data/telegram.session` por padrão. Pare com `Ctrl+C`.
+A sessão autenticada fica em `data/telegram.session` por padrão. Encerre o monitor com `Ctrl+C`.
 
-### Configuração
+## Variáveis e arquivos de configuração
 
-| Variável ou arquivo | Para que serve |
-|---|---|
-| `TELEGRAM_API_ID` | Credencial da API do Telegram |
-| `TELEGRAM_API_HASH` | Credencial da API do Telegram |
-| `HISTORY_HOURS` | Janela de recuperação em horas; padrão `24`, máximo `8760` |
-| `DUALSENSE_MAX_PRICE` | Limite de preço do controle; padrão `350`, alerta exige valor estritamente menor |
-| `TELEGRAM_SESSION_PATH` | Caminho opcional para a sessão; padrão `data/telegram` |
-| `config.json` | Jogos, variações, contexto, tamanho do alerta e regra de preço |
+| Nome | Uso | Padrão ou limite |
+|---|---|---|
+| `TELEGRAM_API_ID` | API ID da sua conta Telegram | Obrigatório |
+| `TELEGRAM_API_HASH` | API hash da sua conta Telegram | Obrigatório |
+| `HISTORY_HOURS` | Janela de recuperação de histórico | `24`; maior que `0` e até `8760` horas |
+| `DUALSENSE_MAX_PRICE` | Limite de preço para alertas de DualSense | `350`; valor positivo, alerta exige preço menor que o limite |
+| `TELEGRAM_SESSION_PATH` | Caminho-base opcional da sessão Telethon | `data/telegram`; o Telethon acrescenta `.session` |
+| `config.json` | Jogos, aliases, contexto e opções de alerta | Copie de `config.example.json` |
 
-Edite aliases, termos e contexto em `config.json` para ajustar os filtros dos jogos. Wolverine e Ghost of Yōtei continuam sem limite de preço. DualSense exige preço identificado sem ambiguidade; valores de frete, cupom, desconto, parcelamento e anúncios com múltiplos preços não geram alerta quando não é possível atribuí-los ao controle.
+`HISTORY_HOURS` e `DUALSENSE_MAX_PRICE` são lidos do `.env`. Edite `config.json` para ajustar termos dos jogos existentes ou adicionar outros jogos compatíveis com os mesmos filtros. Isso não adiciona suporte genérico a produtos nem a novas fontes.
 
-### Recuperação na prática
+## Segurança e privacidade
 
-1. Confirme `HISTORY_HOURS=24` no `.env` e execute `python main.py`.
-2. Aguarde `Recuperação concluída`. O resumo informa grupos consultados, mensagens analisadas, correspondências, alertas enviados e falhas.
-3. Ofertas de jogos e controles publicadas antes da inicialização aparecem em Mensagens Salvas com `Detecção: histórico`; mensagens novas indicam `Detecção: tempo real`. Alertas de controle exibem `Categoria: Controle DualSense`.
-4. Reinicie o monitor. Alertas já enviados não devem se repetir.
+Nunca publique ou compartilhe `.env`, `config.json`, arquivos de sessão do Telethon ou o banco `data/monitor.db`. O arquivo de sessão contém autenticação da conta; o banco pode conter mensagens usadas em alertas, identificadores de chats e estado de envio. Esses arquivos são ignorados pelo Git. Mantenha `.env.example` apenas com placeholders e valores não sensíveis.
 
-Para validar uma oferta real de controle, mantenha o monitor ligado com `DUALSENSE_MAX_PRICE=350` e aguarde anúncio de controle Sony DualSense padrão por preço explícito abaixo de R$ 350, sem valor ambíguo. Confira categoria, preço, grupo, data e link no alerta de Mensagens Salvas. R$ 350,00 ou mais não deve gerar alerta de controle.
+## Testes
 
-### Comandos
+Execute os testes locais com:
 
-| Comando | Para que serve |
-|---|---|
-| `python main.py` | Inicia recuperação e monitoramento |
-| `python -m pytest -q` | Executa testes automatizados sem autenticar no Telegram ou enviar alertas reais |
+```bash
+.venv/bin/python -m pytest -q
+```
+
+Os testes usam clientes simulados e banco temporário; não precisam autenticar no Telegram nem enviar alertas reais.
 
 ## Estrutura
 
@@ -69,17 +79,22 @@ Para validar uma oferta real de controle, mantenha o monitor ligado com `DUALSEN
 main.py                 configuração e inicialização
 monitor/
   telegram_client.py    listener, recuperação e processamento de mensagens
-  matcher.py            filtros dos jogos
-  dualsense.py          identificação do controle e validação do preço
+  matcher.py            correspondência de jogos
+  product_filter.py     distinção entre jogos e acessórios
+  dualsense.py          identificação de DualSense e validação de preço
   price_parser.py       extração de preços
   formatting.py         links e formatação dos alertas
   notifier.py           envio e repetição de alertas pendentes
   storage.py            deduplicação e persistência SQLite
-  config.py             validação da configuração
-tests/                  testes locais com cliente simulado
+  config.py             validação de config.json
+tests/                  testes locais com clientes simulados
 data/                   sessão Telegram e banco SQLite locais
 ```
 
 ## Stack
 
 Python, Telethon, SQLite, python-dotenv e pytest.
+
+## Possibilidades futuras
+
+Novas categorias de produtos e fontes externas podem ser exploradas no futuro. Hoje, elas não são recursos disponíveis; Telegram e produtos listados acima definem o escopo implementado.
